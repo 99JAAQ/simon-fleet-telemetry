@@ -10,7 +10,7 @@ Prototipo fullstack que recibe coordenadas GPS de vehículos, calcula su estado 
 Requisito: Docker Desktop.
 
 ```bash
-git clone [URL-DEL-REPO]
+git clone https://github.com/99JAAQ/simon-fleet-telemetry.git
 cd Prueba tecnica - simon movilidad
 docker compose up --build
 ```
