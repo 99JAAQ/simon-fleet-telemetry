@@ -15,6 +15,8 @@ builder.Services.ConfigureHttpJsonOptions(options =>
 builder.Services.AddSingleton<IVehicleRepository, InMemoryVehicleRepository>();
 builder.Services.AddSingleton<VehicleStatusCalculator>();
 
+builder.Services.AddSingleton(TimeProvider.System);
+
 var app = builder.Build();
 
 if (app.Environment.IsDevelopment())
@@ -24,6 +26,7 @@ if (app.Environment.IsDevelopment())
 
 
 app.MapGpsEndpoints();
+app.MapVehicleEndpoints();
 
 
 app.Run();

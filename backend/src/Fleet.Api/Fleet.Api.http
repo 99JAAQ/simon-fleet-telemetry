@@ -37,3 +37,23 @@ Content-Type: application/json
 { esto no es json
 
 ###
+### Registrar una lectura con la hora actual → 201
+POST {{Fleet.Api_HostAddress}}/gps
+Content-Type: application/json
+
+{ "vehicle_id": "VH-002", "lat": 4.65, "lng": -74.10, "timestamp": "{{$datetime iso8601}}" }
+
+### Listar vehículos → 200
+GET {{Fleet.Api_HostAddress}}/vehicles
+
+### Consultar uno existente → 200
+GET {{Fleet.Api_HostAddress}}/vehicles/VH-002
+
+### Consultar uno inexistente → 404
+GET {{Fleet.Api_HostAddress}}/vehicles/VH-999
+
+### Eliminar → 204
+DELETE {{Fleet.Api_HostAddress}}/vehicles/VH-002
+
+### Eliminar de nuevo → 404
+DELETE {{Fleet.Api_HostAddress}}/vehicles/VH-002
