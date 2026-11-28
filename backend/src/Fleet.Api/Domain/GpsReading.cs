@@ -1,6 +1,8 @@
 ﻿namespace Fleet.Api.Domain
 {
-    public class GpsReading
-    {
-    }
+    public sealed record GpsReading(
+        string VehicleId, 
+        double Latitude, 
+        double Longitude, 
+        DateTimeOffset Timestamp);
 }
