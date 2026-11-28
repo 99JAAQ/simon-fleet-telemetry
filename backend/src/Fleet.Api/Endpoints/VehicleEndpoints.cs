@@ -59,7 +59,7 @@ namespace Fleet.Api.Endpoints
                 lastReading.Latitude,
                 lastReading.Longitude,
                 lastReading.Timestamp,
-                status.ToDisplayText());
+                status.ToDsiplayText());
         }
 
         private static IResult VehicleNotFound(string id) =>
