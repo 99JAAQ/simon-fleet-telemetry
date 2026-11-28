@@ -1,6 +1,39 @@
 @Fleet.Api_HostAddress = http://localhost:5034
 
-GET {{Fleet.Api_HostAddress}}/weatherforecast/
-Accept: application/json
+### Válido → 201
+POST {{Fleet.Api_HostAddress}}/gps
+Content-Type: application/json
+
+{ "vehicle_id": "VH-001", "lat": 4.7110, "lng": -74.0721, "timestamp": "2025-06-01T10:00:00Z" }
+
+### Falta un campo → 400
+POST {{Fleet.Api_HostAddress}}/gps
+Content-Type: application/json
+
+{ "vehicle_id": "VH-001", "lng": -74.0721, "timestamp": "2025-06-01T10:00:00Z" }
+
+### Latitud fuera de rango → 400
+POST {{Fleet.Api_HostAddress}}/gps
+Content-Type: application/json
+
+{ "vehicle_id": "VH-001", "lat": 95, "lng": -74.0721, "timestamp": "2025-06-01T10:00:00Z" }
+
+### Latitud como texto → 400
+POST {{Fleet.Api_HostAddress}}/gps
+Content-Type: application/json
+
+{ "vehicle_id": "VH-001", "lat": "abc", "lng": -74.0721, "timestamp": "2025-06-01T10:00:00Z" }
+
+### Timestamp inválido → 400
+POST {{Fleet.Api_HostAddress}}/gps
+Content-Type: application/json
+
+{ "vehicle_id": "VH-001", "lat": 4.71, "lng": -74.07, "timestamp": "01/06/2025" }
+
+### JSON mal formado → 400
+POST {{Fleet.Api_HostAddress}}/gps
+Content-Type: application/json
+
+{ esto no es json
 
 ###
