@@ -61,3 +61,6 @@ body { margin: 0; }
 
 .vehicle-map { height: 480px; width: 100%; border-radius: 8px; }
 .empty-state { color: #6b7280; }
+
+.header-status { display: flex; gap: 16px; align-items: baseline; }
+.connection-mode { color: #6b7280; font-size: 0.85rem; }
