@@ -26,7 +26,7 @@ mostrar "sin conexión con la API" mientras esta termina de iniciar; reintenta s
 <details>
 <summary>Ejecutar sin Docker</summary>
 
-Requisitos: .NET [9/10] SDK y Node.js 20+.
+Requisitos: .NET 10 SDK y Node.js 20+.
 
 ```bash
 # Terminal 1 — API
@@ -43,10 +43,10 @@ cd frontend && npm install && npm run dev
 ## 2. Arquitectura
 
 ```
-┌─────────────┐  POST /gps   ┌──────────────────────┐  GET /vehicles  ┌──────────────┐
-│  Simulador  │ ───────────▶ │   API (.NET)         │ ◀────────────── │  Panel React │
-│  (consola)  │  cada 3-5 s  │  Validación          │  polling 5 s    │  Tabla+Mapa  │
-└─────────────┘              │  Cálculo de estados  │                 └──────────────┘
+┌─────────────┐  POST /gps   ┌──────────────────────┐  SSE /vehicles/stream  ┌──────────────┐
+│  Simulador  │ ───────────▶ │   API (.NET)         │ ─────────────────────▶ │  Panel React │
+│  (consola)  │  cada 3-5 s  │  Validación          │  respaldo: polling 5 s │  Tabla+Mapa  │
+└─────────────┘              │  Cálculo de estados  │  a GET /vehicles       └──────────────┘
                              │  Repositorio memoria │
                              └──────────────────────┘
 ```
@@ -69,7 +69,7 @@ almacenamiento, HTTP) sin la complejidad de patrones como CQRS o MediatR, que se
 para un prototipo. El repositorio está detrás de una interfaz, así que cambiar a SQL Server o
 Redis no afectaría al resto del código.
 
-**Stack:** .NET [9/10] (Minimal API) · React + Vite + TypeScript · Leaflet · Docker.
+**Stack:** .NET 10 (Minimal API) · React + Vite + TypeScript · Leaflet · Docker.
 Elegí .NET porque es mi stack principal y forma parte del stack de la empresa, y React por la
 misma razón. Usé Vite en lugar de Next.js porque es una SPA de una sola pantalla sin necesidad
 de renderizado en servidor.
@@ -83,12 +83,27 @@ de renderizado en servidor.
 | Validación manual del JSON | Mensajes 400 claros por campo y sin errores 500 ante JSON malformado o tipos incorrectos | Más código que el binding automático |
 | Errores en formato ProblemDetails (RFC 7807) | Estándar de la industria para APIs REST | — |
 | Estado calculado al consultar, no al guardar | "Sin señal" ocurre justamente cuando no llegan datos | Se recalcula en cada GET (aceptable a esta escala) |
-| Movimiento = desplazamiento > 10 m (Haversine) | El GPS real tiene ruido; comparar coordenadas exactas daría falsos "en movimiento" | El umbral de 10 m es configurable pero fijo en código |
+| Movimiento = desplazamiento > 10 m (Haversine) | El GPS real tiene ruido; comparar coordenadas exactas daría falsos "en movimiento" | El umbral de 10 m está definido como constante en el código |
 | Coordenadas como `double` | Las funciones trigonométricas de .NET trabajan con `double`; `decimal` es para dinero | — |
-| Polling cada 5 s | Es lo que pide el enunciado y es simple de implementar y depurar | Mayor latencia y más peticiones que SSE/WebSockets |
+| Server-Sent Events con respaldo a polling | SSE es unidireccional (servidor → navegador), que es lo que necesita el panel; usa HTTP normal y el navegador lo soporta de forma nativa. Si la conexión falla, el panel consulta `GET /vehicles` cada 5 s | El navegador reintenta la conexión SSE automáticamente; mientras tanto el panel usa polling y vuelve a tiempo real al reconectar |
 | `CircleMarker` en el mapa | Permite colorear por estado y evita el problema conocido de íconos de Leaflet con Vite | — |
 | Datos reales de la API en el mapa (no mock) | La integración funcionó en el tiempo disponible | — |
 | CORS configurable por `appsettings` / variables de entorno | Funciona igual en local y en Docker; no se usa `AllowAnyOrigin` por seguridad | — |
+
+### Actualización en tiempo real (SSE)
+
+El endpoint `GET /vehicles/stream` mantiene la conexión abierta y envía la lista de vehículos
+solo cuando cambia. La API recalcula los estados cada segundo, aunque no lleguen coordenadas
+nuevas, porque el estado "Sin señal" ocurre precisamente cuando un vehículo deja de transmitir:
+si solo se notificara al recibir un `POST /gps`, ese cambio nunca llegaría al panel.
+
+Elegí SSE en lugar de WebSockets porque la comunicación es en una sola dirección; WebSockets
+agregarían complejidad (protocolo propio, comunicación bidireccional) que este caso no necesita.
+
+Si la conexión SSE se cae (por ejemplo, al reiniciar la API), el panel muestra un aviso y pasa a
+consultar `GET /vehicles` cada 5 segundos. El navegador sigue reintentando la conexión SSE por su
+cuenta y, cuando se restablece, el panel detiene el polling y vuelve a tiempo real. El indicador
+del encabezado muestra en qué modo está.
 
 ### Interpretación de las reglas de estado
 
@@ -99,8 +114,6 @@ minutos). Lo resolví así, en este orden:
 1. Último dato hace **más de 120 s** → **Sin señal**.
 2. Algún desplazamiento **mayor a 10 m** recibido en los **últimos 60 s** → **En movimiento**.
 3. En cualquier otro caso → **Detenido** (no hubo cambios de posición en el último minuto).
-
-[SI LES PREGUNTASTE Y RESPONDIERON, MENCIÓNALO AQUÍ.]
 
 **Reloj de referencia:** el estado compara el `timestamp` enviado por el dispositivo contra la
 hora actual del servidor. Si el reloj del dispositivo estuviera desfasado, el estado podría ser
@@ -120,6 +133,7 @@ incorrecto; en producción habría que guardar también la hora de recepción en
 | GET | `/vehicles` | 200 lista (puede ser `[]`) |
 | GET | `/vehicles/{id}` | 200 · 404 vehículo no encontrado |
 | DELETE | `/vehicles/{id}` | 204 eliminado · 404 vehículo no encontrado |
+| GET | `/vehicles/stream` | 200 · flujo SSE con el evento `vehicles` (se envía solo cuando hay cambios) |
 
 Ejemplo de error de validación:
 ```json
@@ -170,16 +184,22 @@ Claude.
 - Obtener la fórmula de Haversine para calcular la distancia entre dos coordenadas.
 - Definir la estructura de carpetas y archivos del proyecto.
 - Agilizar la creación de los Dockerfiles y el docker-compose.
-- En el frontend: la estructura de componentes, el hook de polling y la integración del mapa
-  con Leaflet.
+- En el frontend: la estructura de componentes, el hook de actualización (SSE con respaldo a
+  polling) y la integración del mapa con Leaflet.
+- La implementación del endpoint SSE en la API.
 - Estilos CSS.
 - Generar los datos de prueba del simulador y los casos del archivo `.http`.
 - Redactar y ordenar partes de este README.
 
 Las decisiones de comportamiento las revisé y validé yo: la interpretación del intervalo de 60 a
-120 segundos, el limite de 10 metros para el ruido GPS y los códigos HTTP de cada escenario. Probé
+120 segundos, el límite de 10 metros para el ruido GPS y los códigos HTTP de cada escenario. Probé
 cada endpoint con el archivo `.http`, ejecuté las pruebas unitarias y verifiqué en el panel que
 los vehículos pasaran por los tres estados.
+
+Al probar el SSE detecté que, después de detener y reiniciar la API, el panel se quedaba en modo
+polling y no volvía a tiempo real. La primera versión cerraba la conexión SSE al primer error;
+lo corregí dejando que el navegador reintentara la conexión y apagando el polling cuando el SSE
+se restablece.
 
 ### ¿Qué error de la IA encontraste y cómo lo corregiste?
 En el validador, el método `ReadTimestamp` que me entregó no compilaba:
@@ -201,7 +221,5 @@ asignada.
   de series de tiempo) para no perder datos al reiniciar.
 - **Escala:** con miles de dispositivos, recibir las coordenadas por una cola de mensajes
   (Kafka, RabbitMQ o MQTT) en lugar de HTTP directo.
-- **Tiempo real:** reemplazar el polling por Server-Sent Events para enviar cambios solo cuando
-  ocurren.
 - **Pruebas:** agregar pruebas del validador y pruebas de integración de los endpoints.
 - **Hora de recepción:** guardar también la hora del servidor al recibir cada coordenada.
