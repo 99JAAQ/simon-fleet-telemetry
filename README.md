@@ -11,7 +11,7 @@ Requisito: Docker Desktop.
 
 ```bash
 git clone https://github.com/99JAAQ/simon-fleet-telemetry.git
-cd Prueba tecnica - simon movilidad
+cd simon-fleet-telemetry
 docker compose up --build
 ```
 
