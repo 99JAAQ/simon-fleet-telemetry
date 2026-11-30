@@ -3,7 +3,7 @@
 Prototipo fullstack que recibe coordenadas GPS de vehículos, calcula su estado en tiempo real
 (En movimiento, Detenido, Sin señal) y los muestra en un panel web con tabla y mapa.
 
-🎥 **Video de sustentación:** [ENLACE DE YOUTUBE NO LISTADO]
+**Video de sustentación:** https://www.youtube.com/watch?v=eJ_oYzbr9RY
 
 ## 1. Cómo ejecutarlo
 
